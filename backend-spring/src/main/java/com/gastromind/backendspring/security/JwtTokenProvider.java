@@ -4,7 +4,6 @@ import com.gastromind.backendspring.config.JwtProperties;
 import com.gastromind.backendspring.entity.Empleado;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.security.Key;
@@ -14,8 +13,11 @@ import java.util.Map;
 @Component
 public class JwtTokenProvider {
 
-    @Autowired
-    private JwtProperties jwtProperties;
+    private final JwtProperties jwtProperties;
+
+    public JwtTokenProvider(JwtProperties jwtProperties) {
+        this.jwtProperties = jwtProperties;
+    }
 
     private Key getSigningKey() {
         return Keys.hmacShaKeyFor(jwtProperties.getSecretBytes());

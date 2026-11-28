@@ -6,7 +6,6 @@ import com.gastromind.backendspring.dto.LoginRequest;
 import com.gastromind.backendspring.entity.Empleado;
 import com.gastromind.backendspring.repository.EmpleadoRepository;
 import com.gastromind.backendspring.security.JwtTokenProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,17 +30,19 @@ public class AuthService {
     // respuesta tarde lo mismo (~100 ms) y por el tiempo no se sepa qué correos existen (revisión de Victor, #35)
     private static final String HASH_FALSO = "$2a$10$.kqYy4JZ.izm.V8LtYj/COMRueFSFaUyHdWvIuXRNfmke.e64F1ai";
 
-    @Autowired
-    private EmpleadoRepository empleadoRepository;
+    private final EmpleadoRepository empleadoRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtTokenProvider tokenProvider;
+    private final LimiteSolicitudes limite;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    private JwtTokenProvider tokenProvider;
-
-    @Autowired
-    private LimiteSolicitudes limite;
+    // Inyección por constructor (SonarQube S6813): las dependencias quedan final y la clase se prueba sin Spring
+    public AuthService(EmpleadoRepository empleadoRepository, PasswordEncoder passwordEncoder,
+                       JwtTokenProvider tokenProvider, LimiteSolicitudes limite) {
+        this.empleadoRepository = empleadoRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.tokenProvider = tokenProvider;
+        this.limite = limite;
+    }
 
     public AuthResponse login(LoginRequest request) {
         // 1. Buscar empleado por correo
