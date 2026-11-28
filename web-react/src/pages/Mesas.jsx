@@ -17,7 +17,7 @@ function Mesas() {
     .then((r) => setMesas(r.data))
     .catch((err) => setAviso({ tipo: 'error', texto: mensajeError(err, 'No se pudieron cargar las mesas.') })), [auth.token]);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => { void cargar(); }, [cargar]);
 
   const cambiar = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
@@ -44,7 +44,7 @@ function Mesas() {
         setAviso({ tipo: 'ok', texto: `Mesa ${form.numero} registrada.` });
       }
       cancelar();
-      cargar();
+      void cargar();
     } catch (err) {
       setAviso({ tipo: 'error', texto: mensajeError(err) });
     }

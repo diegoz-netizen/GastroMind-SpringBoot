@@ -61,7 +61,7 @@ function Insumos() {
         setLoading(false);
       }
     };
-    cargar();
+    void cargar();
   }, [auth.token]);
 
   // HU-16: lotes por vencer, solo para admin y almacenero (los mismos roles de las alertas)
@@ -79,7 +79,7 @@ function Insumos() {
         // Si fallan las alertas, la tabla se ve igual, solo sin el vencimiento
       }
     };
-    cargarAlertas();
+    void cargarAlertas();
   }, [auth.token, veCosto]);
 
 
@@ -126,7 +126,7 @@ function Insumos() {
             <div className="chips-filtro">
               {FILTROS.map(([valor, texto]) => (
                 <button key={valor} type="button" className={filtro === valor ? 'chip-filtro activo' : 'chip-filtro'} onClick={() => setFiltro(valor)}>
-                  {texto} · {valor === 'vencer' ? porVencer.length : insumos.filter(FILTRO[valor]).length}
+                  {texto} · {valor === 'vencer' ? porVencer.length : insumos.filter((i) => FILTRO[valor](i)).length}
                 </button>
               ))}
             </div>

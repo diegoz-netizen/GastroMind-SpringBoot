@@ -50,7 +50,7 @@ function Dashboard() {
 
   // Se actualiza solo cada 30 segundos, como la cocina
   useEffect(() => {
-    cargar();
+    void cargar();
     const id = setInterval(cargar, 30000);
     return () => clearInterval(id);
   }, [cargar]);
@@ -80,7 +80,7 @@ function Dashboard() {
       <section className="resumenes">
         <Resumen etiqueta="Mesas ocupadas" valor={`${ocupadas} de ${mesas.length}`} detalle={`${mesas.length - ocupadas} libres`} tono="ambar" />
         <Resumen etiqueta="Platillos en cocina" valor={enCocina} detalle={`${pedidos.length} pedidos abiertos`} tono="azul" />
-        <Resumen etiqueta="Listos para servir" valor={listos} detalle={listos ? 'El mozo debe llevarlos' : 'Nada esperando'} tono={listos ? 'verde' : 'verde'} />
+        <Resumen etiqueta="Listos para servir" valor={listos} detalle={listos ? 'El mozo debe llevarlos' : 'Nada esperando'} tono="verde" />
         <Resumen etiqueta="Pedidos demorados" valor={demorados} detalle="Más de 25 minutos en cocina" tono={demorados ? 'rojo' : 'verde'} />
       </section>
 

@@ -31,7 +31,7 @@ function Compras() {
     }
   }, [auth.token]);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => { void cargar(); }, [cargar]);
 
   const cambiar = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
   const insumo = opciones.insumos.find((i) => String(i.id) === form.ingredienteId);
@@ -52,7 +52,7 @@ function Compras() {
       const r = await axios.post(`${API_SPRING}/compras`, cuerpo, conToken(auth.token));
       setAviso({ tipo: 'ok', texto: `Compra registrada: ${cantidadDe(r.data.cantidad)} ${unidadDe(r.data.unidadMedida)} de ${r.data.insumo}. Stock actual: ${cantidadDe(r.data.stockResultante)} ${unidadDe(r.data.unidadMedida)}.` });
       setForm(VACIO);
-      cargar();
+      void cargar();
     } catch (err) {
       setAviso({ tipo: 'error', texto: mensajeError(err, 'No se pudo registrar la compra.') });
     } finally {
