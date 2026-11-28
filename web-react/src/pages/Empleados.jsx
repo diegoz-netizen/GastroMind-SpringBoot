@@ -42,7 +42,7 @@ function Empleados() {
         setLoading(false);
       }
     };
-    cargar();
+    void cargar();
   }, [auth.token]);
 
   const cambiarEstado = async (empleado) => {

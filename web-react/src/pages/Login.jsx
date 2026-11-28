@@ -38,7 +38,7 @@ function Login() {
       if (response.status === 200) {
         const data = response.data;
         login(data);
-        navigate('/dashboard');
+        void navigate('/dashboard');
       }
     } catch (err) {
       // 401 Unauthorized: credenciales invalidas o cuenta inactiva → {error, mensaje} (HL-014)

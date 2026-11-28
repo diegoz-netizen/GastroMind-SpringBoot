@@ -23,7 +23,7 @@ function AlertasDeHoy({ token }) {
         );
       }
     };
-    cargar();
+    void cargar();
   }, [token]);
 
   return (

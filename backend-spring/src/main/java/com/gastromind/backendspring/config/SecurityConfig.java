@@ -42,6 +42,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+                // CSRF desactivado a propósito: la API es STATELESS, no usa sesión ni cookies y el JWT viaja en la cabecera
+                // Authorization, que el navegador no envía solo. CSRF solo ataca sesiones con cookies (revisado en SonarQube).
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
