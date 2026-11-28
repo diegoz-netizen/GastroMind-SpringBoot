@@ -40,8 +40,9 @@ function KardexPanel({ insumo, token, onCerrar }) {
   const ultimos = [...movimientos].reverse().slice(0, 12);
 
   return (
-    <div className="panel-fondo" onClick={onCerrar}>
-      <aside className="panel-lateral" onClick={(e) => e.stopPropagation()} aria-label={`Kardex de ${insumo.nombre}`}>
+    <div className="panel-fondo">
+      <button type="button" className="cerrar-fondo" aria-label="Cerrar el kardex" onClick={onCerrar} />
+      <aside className="panel-lateral" aria-label={`Kardex de ${insumo.nombre}`}>
         <header className="panel-cabeza">
           <div>
             <span className="kicker">Kardex</span>
