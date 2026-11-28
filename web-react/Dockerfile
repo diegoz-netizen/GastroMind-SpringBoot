@@ -7,7 +7,8 @@ COPY . .
 # Las URLs de los backends se fijan al compilar (las ve el navegador, no el contenedor)
 ARG VITE_API_URL=http://localhost:8080
 ARG VITE_DJANGO_URL=http://localhost:8000
-ENV VITE_API_URL=$VITE_API_URL VITE_DJANGO_URL=$VITE_DJANGO_URL
+ARG VITE_CATALOGO_WEB_URL=http://localhost:5174
+ENV VITE_API_URL=$VITE_API_URL VITE_DJANGO_URL=$VITE_DJANGO_URL VITE_CATALOGO_WEB_URL=$VITE_CATALOGO_WEB_URL
 RUN npm run build
 
 FROM nginx:alpine
