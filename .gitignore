@@ -33,3 +33,6 @@ application-local.properties
 # Análisis estático (SonarQube)
 .scannerwork/
 backend-spring/.sonar/
+
+# Despliegue: variables reales del servidor
+deploy/.env.prod
