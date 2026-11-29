@@ -101,6 +101,7 @@ public class AuthService {
                 .correo(empleado.getCorreo())
                 .rol(empleado.getRol().getNombre())
                 .restauranteId(empleado.getRestaurante().getId())
+                .restauranteNombre(empleado.getRestaurante().getNombre())
                 .build();
     }
 }

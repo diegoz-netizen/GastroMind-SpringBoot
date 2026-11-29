@@ -132,6 +132,29 @@ docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --bu
 
 La base se conserva en el volumen `db-data`. Para empezar de cero, con el seed recién cargado: `docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod down -v` y volver a levantarla.
 
+## 7.1 Despliegue automático (CI/CD)
+
+Desde el 28/11, actualizar es automático. El flujo completo es:
+
+```
+PR revisado → merge a main → CI en verde (pruebas, esquema y seed) → «CD - Despliegue en AWS» → servidor actualizado
+```
+
+- `.github/workflows/deploy.yml` (en Spring y en Django) se dispara cuando el CI de `main` termina **en verde**. Si una prueba falla, no se despliega.
+- El workflow entra por SSH y corre `deploy/actualizar.sh`:
+  - trae `main` de los dos repos;
+  - si cambió el esquema o el seed, recrea la base; si no, conserva los datos;
+  - recompila y levanta los contenedores;
+  - comprueba que respondan `/`, `/catalogo/`, `/api/` y `/api/catalogo/`.
+- También se puede lanzar a mano: pestaña **Actions** → «CD - Despliegue en AWS» → **Run workflow**.
+- Cada despliegue queda registrado en **Deployments** → `produccion`.
+
+**Configuración (una vez, la hace el dueño del repo):**
+1. En **los dos repos** (GastroMind-SpringBoot y GastroMind-Django): *Settings* → *Secrets and variables* → *Actions* → *New repository secret*:
+   - `EC2_HOST` = la IP elástica (por ejemplo `18.189.125.95`);
+   - `EC2_SSH_KEY` = el contenido completo de `gastromind-key.pem`, incluidas las líneas `-----BEGIN…` y `-----END…`.
+2. En AWS, *Security group* `gastromind-sg` → regla **SSH (22)** → *Source* `0.0.0.0/0`. GitHub Actions sale desde IPs que cambian en cada ejecución, así que no se puede limitar a una IP. El servidor solo acepta la llave (Ubuntu en EC2 trae desactivado el acceso por contraseña), y la llave vive solo en tu PC y en los secretos de GitHub.
+
 ## 8. Opcional: dominio y HTTPS
 
 Con un dominio apuntando a la IP elástica, se agrega Certbot (Let's Encrypt) delante de nginx y se abre el 443 en el *security group*. No es necesario para la sustentación.
