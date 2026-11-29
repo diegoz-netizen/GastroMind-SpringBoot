@@ -103,6 +103,7 @@ class AuthServiceTest {
         assertEquals("juan@test.com", response.getCorreo());
         assertEquals("ADMINISTRADOR", response.getRol());
         assertEquals(1L, response.getRestauranteId());
+        assertEquals("Restaurante Test", response.getRestauranteNombre());
 
         verify(empleadoRepository).findByCorreo("juan@test.com");
         verify(passwordEncoder).matches("password123", empleadoActivo.getPasswordHash());

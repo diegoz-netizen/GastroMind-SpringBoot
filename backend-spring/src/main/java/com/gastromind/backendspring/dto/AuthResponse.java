@@ -18,4 +18,6 @@ public class AuthResponse {
     private String correo;
     private String rol;
     private Long restauranteId;
+    // Nombre del restaurante (seed de 5 restaurantes): el panel y la web lo muestran en la barra superior
+    private String restauranteNombre;
 }
