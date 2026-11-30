@@ -42,8 +42,11 @@ echo "$HUELLA" > "$HUELLA_ARCHIVO"
 docker image prune -f >/dev/null
 
 echo "== 4/4 Comprobar"
+# Espera a Spring (/api/mesas) y a Django (/api/catalogo/productos/): si solo se reinició uno de los dos,
+# comprobar antes de que gunicorn termine de arrancar daba un 502 y el CD salía en rojo con el servidor sano
 for i in $(seq 1 60); do
-  [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/mesas)" = "401" ] && break
+  [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/mesas)" = "401" ] \
+    && [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/catalogo/productos/)" = "401" ] && break
   sleep 5
 done
 ok=true
