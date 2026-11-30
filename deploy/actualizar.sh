@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Actualiza GastroMind en el servidor con lo último de main (lo llama GitHub Actions: .github/workflows/deploy.yml).
 # También se puede correr a mano por SSH: bash ~/gastromind/GastroMind-SpringBoot/deploy/actualizar.sh
+# RECREAR_BASE=true fuerza una base limpia con el seed (después de una prueba de carga o antes de una demo).
 #   1. Trae main de los dos repos (Spring y Django).
 #   2. Si cambió el esquema o el seed, recrea la base (PostgreSQL solo los carga con el volumen vacío).
 #      En el servidor de demo eso borra los datos de prueba; con datos reales, se usaría una migración.
@@ -25,7 +26,10 @@ echo "Django: $(git -C "$RAIZ/GastroMind-Django" log --oneline -1)"
 echo "== 2/4 Base de datos"
 HUELLA_ARCHIVO="$RAIZ/.huella_base"
 HUELLA=$(cat "$SPRING/docs/script_database.sql" "$SPRING/docs/seed_demo.sql" | sha256sum | cut -d' ' -f1)
-if [ "$(cat "$HUELLA_ARCHIVO" 2>/dev/null)" != "$HUELLA" ]; then
+if [ "${RECREAR_BASE:-}" = "true" ]; then
+  echo "Se pidió recrear la base (por ejemplo, después de una prueba de carga o antes de una demo)"
+  "${COMPOSE[@]}" down -v
+elif [ "$(cat "$HUELLA_ARCHIVO" 2>/dev/null)" != "$HUELLA" ]; then
   echo "Cambió el esquema o el seed: se recrea la base de demostración"
   "${COMPOSE[@]}" down -v
 else

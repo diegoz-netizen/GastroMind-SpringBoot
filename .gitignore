@@ -36,3 +36,7 @@ backend-spring/.sonar/
 
 # Despliegue: variables reales del servidor
 deploy/.env.prod
+
+# Prueba de carga: resultados y log de JMeter (se generan al correrla)
+pruebas/carga/resultados/
+pruebas/carga/jmeter.log
