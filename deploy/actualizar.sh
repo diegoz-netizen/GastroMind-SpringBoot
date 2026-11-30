@@ -38,6 +38,9 @@ fi
 
 echo "== 3/4 Compilar y levantar"
 "${COMPOSE[@]}" up -d --build --remove-orphans
+# nginx resuelve spring y django una sola vez al arrancar: si se recrearon (nueva IP), el proxy seguiría
+# apuntando a la vieja y respondería 502. Reiniciarlo hace que los vuelva a buscar.
+"${COMPOSE[@]}" restart proxy
 echo "$HUELLA" > "$HUELLA_ARCHIVO"
 docker image prune -f >/dev/null
 
