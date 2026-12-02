@@ -16,7 +16,8 @@
 --   PIN de la app (HU-27): 1234 para mozo, cocina y almacen de las dos sedes
 --   Personal del seed (misma clave y PIN): lucia.ramos, carlos.huaman, rosa.quispe (mozos),
 --   jorge.mendoza, ana.torres (cocina), miguel.salazar (almacén) de Central; patricia.vega (mozo),
---   sofia.herrera (cocina), luis.paredes (almacén) de Norte; diana.chavez queda INACTIVA. Todos @gastromind.demo
+--   sofia.herrera (cocina), luis.paredes (almacén) de Norte, más andrea.flores, renzo.gutierrez,
+--   milagros.ccori (mozos) y julio.navarro (cocina) de Norte (02/12); diana.chavez queda INACTIVA. Todos @gastromind.demo
 --   Restaurantes del seed (28/11): Sede Central (criollo), Sede Norte (cevichería), Pollería La Brasa,
 --   Chifa Dragón Dorado y Parrillas El Carbón. En los 3 últimos (<cod> = brasa, chifa, parrilla):
 --   admin.<cod>, mozo1..8.<cod>, cocina1..4.<cod> y almacen1..2.<cod> @gastromind.demo (misma clave y PIN)
@@ -1543,6 +1544,382 @@ JOIN empleado e ON e.correo = v.correo
 JOIN ingrediente i ON i.restaurante_id = r.id AND i.nombre = v.insumo
 WHERE NOT EXISTS (SELECT 1 FROM conteo_ciclico x WHERE x.ingrediente_id = i.id);
 
+
+-- ============================================================
+-- Seed (02/12): más datos en los 5 restaurantes, para que cada empleado vea movimiento real.
+--   * Carta más grande en Norte, Pollería, Chifa y Parrilla (solo platillos con foto en la web y en la app).
+--   * Norte: más personal (3 mozos y 1 cocinero) y 3 mesas en la terraza.
+--   * Ventas de un restaurante real: ~10 a 20 pedidos al día (más el viernes y el sábado), en almuerzo
+--     y cena, durante las últimas 12 semanas, más algunos pedidos cerrados de hoy.
+--   * El mismo tramo del año pasado (HU-21): las semanas de diciembre vendieron ~30 % más que las de
+--     noviembre, así la sugerencia de compra muestra un factor de temporada distinto de 1.
+--   * Compras semanales que reponen ~95 % de lo que consumen esos pedidos y mermas semanales.
+-- Son fijos (no aleatorios): la demo sale igual cada vez. El stock_actual no cambia: el kardex de abajo
+-- recalcula el saldo inicial. Se puede correr de nuevo: cada INSERT revisa que el dato no exista.
+-- ============================================================
+
+-- Insumos nuevos de las cartas ampliadas.
+INSERT INTO ingrediente (restaurante_id, nombre, unidad_medida, stock_actual, stock_minimo, costo_unitario, tipo_control)
+SELECT r.id, v.nombre, v.unidad, v.stock, v.minimo, v.costo, 'RECETA'
+FROM (VALUES
+    (1,  'GastroMind Demo - Sede Norte',          'Papa amarilla',    'kg',       12.000,  5.000,  2.80),
+    (2,  'GastroMind Demo - Sede Norte',          'Ají amarillo',     'kg',        1.500,  0.500, 12.00),
+    (3,  'GastroMind Demo - Sede Norte',          'Mariscos',         'kg',        6.000,  3.000, 24.00),
+    (4,  'GastroMind Demo - Sede Norte',          'Huevo',            'unidades', 60.000, 30.000,  0.50),
+    (5,  'GastroMind Demo - Sede Norte',          'Sillao',           'l',         2.000,  1.000,  8.50),
+    (6,  'GastroMind Demo - Sede Norte',          'Leche evaporada',  'l',         5.000,  2.000,  6.50),
+    (7,  'GastroMind Demo - Sede Norte',          'Azúcar',           'kg',        6.000,  2.000,  4.00),
+    (8,  'GastroMind Demo - Sede Norte',          'Maíz morado',      'kg',        3.000,  1.000,  7.00),
+    (9,  'GastroMind Demo - Pollería La Brasa',   'Corazón de res',   'kg',        8.000,  3.000, 14.00),
+    (10, 'GastroMind Demo - Pollería La Brasa',   'Ají panca',        'kg',        1.500,  0.500, 14.00),
+    (11, 'GastroMind Demo - Pollería La Brasa',   'Vinagre',          'l',         2.000,  1.000,  5.00),
+    (12, 'GastroMind Demo - Pollería La Brasa',   'Huevo',            'unidades', 60.000, 30.000,  0.50),
+    (13, 'GastroMind Demo - Chifa Dragón Dorado', 'Carne de res',     'kg',       10.000,  4.000, 32.00),
+    (14, 'GastroMind Demo - Chifa Dragón Dorado', 'Maíz morado',      'kg',        3.000,  1.000,  7.00),
+    (15, 'GastroMind Demo - Parrillas El Carbón', 'Tomate',           'kg',        4.000,  2.000,  4.50),
+    (16, 'GastroMind Demo - Parrillas El Carbón', 'Limón',            'kg',        5.000,  2.000,  4.20)
+) AS v(orden, restaurante, nombre, unidad, stock, minimo, costo)
+JOIN restaurante r ON r.nombre = v.restaurante
+WHERE NOT EXISTS (SELECT 1 FROM ingrediente i WHERE i.restaurante_id = r.id AND i.nombre = v.nombre)
+ORDER BY v.orden;
+
+-- Proveedores nuevos (datos inventados, dominio .demo) y sus precios.
+INSERT INTO proveedor (restaurante_id, nombre, contacto)
+SELECT r.id, v.nombre, v.contacto
+FROM (VALUES
+    (1, 'GastroMind Demo - Sede Norte',        'Distribuidora La Norteña', 'ventas@lanortena.demo · 01 555 0230'),
+    (2, 'GastroMind Demo - Pollería La Brasa', 'Frigorífico Santa Lucía',  'Sr. Ccahuana · 955 318 604')
+) AS v(orden, restaurante, nombre, contacto)
+JOIN restaurante r ON r.nombre = v.restaurante
+WHERE NOT EXISTS (SELECT 1 FROM proveedor p WHERE p.restaurante_id = r.id AND p.nombre = v.nombre)
+ORDER BY v.orden;
+
+INSERT INTO proveedor_insumo (proveedor_id, ingrediente_id, precio_unitario, tiempo_entrega_dias, flete)
+SELECT p.id, i.id, v.precio, v.dias, v.flete
+FROM (VALUES
+    ('GastroMind Demo - Sede Norte',          'Pescados del Litoral',                'Mariscos',        23.50, 0, 0.00),
+    ('GastroMind Demo - Sede Norte',          'Mercado Modelo - Puesto 3',           'Papa amarilla',    2.70, 1, 0.00),
+    ('GastroMind Demo - Sede Norte',          'Mercado Modelo - Puesto 3',           'Ají amarillo',    11.60, 1, 0.00),
+    ('GastroMind Demo - Sede Norte',          'Distribuidora La Norteña',            'Huevo',            0.47, 2, 5.00),
+    ('GastroMind Demo - Sede Norte',          'Distribuidora La Norteña',            'Sillao',           8.20, 2, 5.00),
+    ('GastroMind Demo - Sede Norte',          'Distribuidora La Norteña',            'Leche evaporada',  6.20, 2, 5.00),
+    ('GastroMind Demo - Sede Norte',          'Distribuidora La Norteña',            'Azúcar',           3.85, 2, 5.00),
+    ('GastroMind Demo - Sede Norte',          'Distribuidora La Norteña',            'Maíz morado',      6.70, 2, 5.00),
+    ('GastroMind Demo - Sede Norte',          'Distribuidora La Norteña',            'Arroz',            3.70, 2, 5.00),
+    ('GastroMind Demo - Pollería La Brasa',   'Frigorífico Santa Lucía',             'Corazón de res',  13.60, 1, 4.00),
+    ('GastroMind Demo - Pollería La Brasa',   'Frigorífico Santa Lucía',             'Pollo',            9.60, 1, 4.00),
+    ('GastroMind Demo - Pollería La Brasa',   'Mercado Mayorista - Puesto 22',       'Ají panca',       13.50, 1, 0.00),
+    ('GastroMind Demo - Pollería La Brasa',   'Abarrotes y Carbón Don Pepe',         'Vinagre',          4.80, 1, 0.00),
+    ('GastroMind Demo - Pollería La Brasa',   'Avícola San Fernando - Distribuidor', 'Huevo',            0.46, 1, 0.00),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Mercado Central - Puesto 40',         'Carne de res',    31.00, 1, 0.00),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Mercado Central - Puesto 40',         'Maíz morado',      6.80, 1, 0.00),
+    ('GastroMind Demo - Parrillas El Carbón', 'Mercado Mayorista - Puesto 31',       'Tomate',           4.40, 1, 0.00),
+    ('GastroMind Demo - Parrillas El Carbón', 'Mercado Mayorista - Puesto 31',       'Limón',            4.05, 1, 0.00)
+) AS v(restaurante, proveedor, insumo, precio, dias, flete)
+JOIN restaurante r ON r.nombre = v.restaurante
+JOIN proveedor p ON p.restaurante_id = r.id AND p.nombre = v.proveedor
+JOIN ingrediente i ON i.restaurante_id = r.id AND i.nombre = v.insumo
+WHERE NOT EXISTS (SELECT 1 FROM proveedor_insumo x WHERE x.proveedor_id = p.id AND x.ingrediente_id = i.id);
+
+-- Categorías nuevas.
+INSERT INTO categoria (restaurante_id, nombre)
+SELECT r.id, v.nombre
+FROM (VALUES
+    (1, 'GastroMind Demo - Sede Norte',        'Postres'),
+    (2, 'GastroMind Demo - Pollería La Brasa', 'Platos de fondo')
+) AS v(orden, restaurante, nombre)
+JOIN restaurante r ON r.nombre = v.restaurante
+WHERE NOT EXISTS (SELECT 1 FROM categoria c WHERE c.restaurante_id = r.id AND c.nombre = v.nombre)
+ORDER BY v.orden;
+
+-- Platillos nuevos. Todos tienen foto en la web y en la app (se asocia por el inicio del nombre).
+INSERT INTO producto (categoria_id, nombre, precio, requiere_receta)
+SELECT c.id, v.nombre, v.precio, v.receta
+FROM (VALUES
+    (1,  'GastroMind Demo - Sede Norte',          'Entradas',             'Causa limeña de pescado',  22.00, TRUE),
+    (2,  'GastroMind Demo - Sede Norte',          'Entradas',             'Ceviche mixto',            42.00, TRUE),
+    (3,  'GastroMind Demo - Sede Norte',          'Fondos',               'Arroz chaufa de mariscos', 34.00, TRUE),
+    (4,  'GastroMind Demo - Sede Norte',          'Postres',              'Suspiro limeño',           10.00, TRUE),
+    (5,  'GastroMind Demo - Sede Norte',          'Postres',              'Mazamorra morada',          8.00, TRUE),
+    (6,  'GastroMind Demo - Sede Norte',          'Postres',              'Arroz con leche',           8.00, TRUE),
+    (7,  'GastroMind Demo - Sede Norte',          'Bebidas',              'Inca Kola 1 L',             9.00, FALSE),
+    (8,  'GastroMind Demo - Sede Norte',          'Bebidas',              'Agua mineral',              4.00, FALSE),
+    (9,  'GastroMind Demo - Sede Norte',          'Bebidas',              'Cerveza 620 ml',           12.00, FALSE),
+    (10, 'GastroMind Demo - Pollería La Brasa',   'A la brasa',           'Pollo a la brasa (1/8)',   14.00, TRUE),
+    (11, 'GastroMind Demo - Pollería La Brasa',   'Piqueos',              'Anticuchos de corazón',    20.00, TRUE),
+    (12, 'GastroMind Demo - Pollería La Brasa',   'Platos de fondo',      'Chaufa de pollo',          18.00, TRUE),
+    (13, 'GastroMind Demo - Pollería La Brasa',   'Bebidas',              'Limonada (jarra)',         14.00, TRUE),
+    (14, 'GastroMind Demo - Pollería La Brasa',   'Bebidas',              'Agua mineral',              4.00, FALSE),
+    (15, 'GastroMind Demo - Pollería La Brasa',   'Bebidas',              'Cerveza 620 ml',           12.00, FALSE),
+    (16, 'GastroMind Demo - Pollería La Brasa',   'Postres',              'Mazamorra morada',          8.00, TRUE),
+    (17, 'GastroMind Demo - Chifa Dragón Dorado', 'Arroces y tallarines', 'Arroz chaufa especial',    26.00, TRUE),
+    (18, 'GastroMind Demo - Chifa Dragón Dorado', 'Arroces y tallarines', 'Tallarín saltado de carne', 28.00, TRUE),
+    (19, 'GastroMind Demo - Chifa Dragón Dorado', 'Arroces y tallarines', 'Chaufa de cerdo',          22.00, TRUE),
+    (20, 'GastroMind Demo - Chifa Dragón Dorado', 'Bebidas',              'Chicha morada (jarra)',    12.00, TRUE),
+    (21, 'GastroMind Demo - Chifa Dragón Dorado', 'Bebidas',              'Agua mineral',              4.00, FALSE),
+    (22, 'GastroMind Demo - Chifa Dragón Dorado', 'Bebidas',              'Cerveza 620 ml',           12.00, FALSE),
+    (23, 'GastroMind Demo - Parrillas El Carbón', 'Anticuchería',         'Anticuchos de pollo',      18.00, TRUE),
+    (24, 'GastroMind Demo - Parrillas El Carbón', 'Parrillas',            'Bife ancho',               52.00, TRUE),
+    (25, 'GastroMind Demo - Parrillas El Carbón', 'Acompañamientos',      'Ensalada fresca',          10.00, TRUE),
+    (26, 'GastroMind Demo - Parrillas El Carbón', 'Acompañamientos',      'Papas fritas',             10.00, TRUE),
+    (27, 'GastroMind Demo - Parrillas El Carbón', 'Bebidas',              'Limonada (jarra)',         14.00, TRUE),
+    (28, 'GastroMind Demo - Parrillas El Carbón', 'Bebidas',              'Inca Kola 1 L',             9.00, FALSE),
+    (29, 'GastroMind Demo - Parrillas El Carbón', 'Bebidas',              'Agua mineral',              4.00, FALSE)
+) AS v(orden, restaurante, categoria, nombre, precio, receta)
+JOIN restaurante r ON r.nombre = v.restaurante
+JOIN categoria c ON c.restaurante_id = r.id AND c.nombre = v.categoria
+WHERE NOT EXISTS (SELECT 1 FROM producto p JOIN categoria x ON x.id = p.categoria_id
+                  WHERE x.restaurante_id = r.id AND p.nombre = v.nombre)
+ORDER BY v.orden;
+
+-- Recetas de los platillos nuevos (cantidad por porción, en la unidad del insumo).
+INSERT INTO receta_detalle (producto_id, ingrediente_id, cantidad_requerida)
+SELECT p.id, i.id, v.cantidad
+FROM (VALUES
+    ('GastroMind Demo - Sede Norte',          'Causa limeña de pescado',   'Papa amarilla',      0.200),
+    ('GastroMind Demo - Sede Norte',          'Causa limeña de pescado',   'Pescado',            0.080),
+    ('GastroMind Demo - Sede Norte',          'Causa limeña de pescado',   'Limón',              0.020),
+    ('GastroMind Demo - Sede Norte',          'Causa limeña de pescado',   'Ají amarillo',       0.015),
+    ('GastroMind Demo - Sede Norte',          'Causa limeña de pescado',   'Aceite vegetal',     0.020),
+    ('GastroMind Demo - Sede Norte',          'Ceviche mixto',             'Pescado',            0.150),
+    ('GastroMind Demo - Sede Norte',          'Ceviche mixto',             'Mariscos',           0.120),
+    ('GastroMind Demo - Sede Norte',          'Ceviche mixto',             'Limón',              0.150),
+    ('GastroMind Demo - Sede Norte',          'Ceviche mixto',             'Cebolla roja',       0.080),
+    ('GastroMind Demo - Sede Norte',          'Ceviche mixto',             'Ají limo',           0.010),
+    ('GastroMind Demo - Sede Norte',          'Ceviche mixto',             'Camote',             0.150),
+    ('GastroMind Demo - Sede Norte',          'Arroz chaufa de mariscos',  'Arroz',              0.250),
+    ('GastroMind Demo - Sede Norte',          'Arroz chaufa de mariscos',  'Mariscos',           0.150),
+    ('GastroMind Demo - Sede Norte',          'Arroz chaufa de mariscos',  'Huevo',              1.000),
+    ('GastroMind Demo - Sede Norte',          'Arroz chaufa de mariscos',  'Sillao',             0.020),
+    ('GastroMind Demo - Sede Norte',          'Arroz chaufa de mariscos',  'Aceite vegetal',     0.030),
+    ('GastroMind Demo - Sede Norte',          'Suspiro limeño',            'Leche evaporada',    0.120),
+    ('GastroMind Demo - Sede Norte',          'Suspiro limeño',            'Azúcar',             0.060),
+    ('GastroMind Demo - Sede Norte',          'Suspiro limeño',            'Huevo',              1.000),
+    ('GastroMind Demo - Sede Norte',          'Mazamorra morada',          'Maíz morado',        0.060),
+    ('GastroMind Demo - Sede Norte',          'Mazamorra morada',          'Azúcar',             0.040),
+    ('GastroMind Demo - Sede Norte',          'Arroz con leche',           'Arroz',              0.050),
+    ('GastroMind Demo - Sede Norte',          'Arroz con leche',           'Leche evaporada',    0.100),
+    ('GastroMind Demo - Sede Norte',          'Arroz con leche',           'Azúcar',             0.040),
+    ('GastroMind Demo - Pollería La Brasa',   'Pollo a la brasa (1/8)',    'Pollo',              0.225),
+    ('GastroMind Demo - Pollería La Brasa',   'Pollo a la brasa (1/8)',    'Papa blanca',        0.200),
+    ('GastroMind Demo - Pollería La Brasa',   'Pollo a la brasa (1/8)',    'Carbón',             0.100),
+    ('GastroMind Demo - Pollería La Brasa',   'Pollo a la brasa (1/8)',    'Aceite vegetal',     0.030),
+    ('GastroMind Demo - Pollería La Brasa',   'Pollo a la brasa (1/8)',    'Lechuga',            0.030),
+    ('GastroMind Demo - Pollería La Brasa',   'Anticuchos de corazón',     'Corazón de res',     0.200),
+    ('GastroMind Demo - Pollería La Brasa',   'Anticuchos de corazón',     'Ají panca',          0.020),
+    ('GastroMind Demo - Pollería La Brasa',   'Anticuchos de corazón',     'Vinagre',            0.020),
+    ('GastroMind Demo - Pollería La Brasa',   'Anticuchos de corazón',     'Papa blanca',        0.150),
+    ('GastroMind Demo - Pollería La Brasa',   'Anticuchos de corazón',     'Carbón',             0.100),
+    ('GastroMind Demo - Pollería La Brasa',   'Chaufa de pollo',           'Arroz',              0.250),
+    ('GastroMind Demo - Pollería La Brasa',   'Chaufa de pollo',           'Pollo',              0.100),
+    ('GastroMind Demo - Pollería La Brasa',   'Chaufa de pollo',           'Huevo',              1.000),
+    ('GastroMind Demo - Pollería La Brasa',   'Chaufa de pollo',           'Aceite vegetal',     0.030),
+    ('GastroMind Demo - Pollería La Brasa',   'Limonada (jarra)',          'Limón',              0.200),
+    ('GastroMind Demo - Pollería La Brasa',   'Limonada (jarra)',          'Azúcar',             0.100),
+    ('GastroMind Demo - Pollería La Brasa',   'Mazamorra morada',          'Maíz morado',        0.060),
+    ('GastroMind Demo - Pollería La Brasa',   'Mazamorra morada',          'Azúcar',             0.040),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Arroz chaufa especial',     'Arroz',              0.250),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Arroz chaufa especial',     'Pollo',              0.080),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Arroz chaufa especial',     'Cerdo',              0.060),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Arroz chaufa especial',     'Huevo',              1.000),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Arroz chaufa especial',     'Sillao',             0.020),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Arroz chaufa especial',     'Aceite vegetal',     0.030),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Arroz chaufa especial',     'Cebolla china',      0.030),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Tallarín saltado de carne', 'Carne de res',       0.150),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Tallarín saltado de carne', 'Fideos chinos',      0.200),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Tallarín saltado de carne', 'Sillao',             0.030),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Tallarín saltado de carne', 'Aceite vegetal',     0.030),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Tallarín saltado de carne', 'Pimiento',           0.050),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Tallarín saltado de carne', 'Cebolla china',      0.030),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chaufa de cerdo',           'Arroz',              0.250),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chaufa de cerdo',           'Cerdo',              0.120),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chaufa de cerdo',           'Huevo',              1.000),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chaufa de cerdo',           'Sillao',             0.020),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chaufa de cerdo',           'Aceite vegetal',     0.030),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chicha morada (jarra)',     'Maíz morado',        0.150),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chicha morada (jarra)',     'Azúcar',             0.100),
+    ('GastroMind Demo - Chifa Dragón Dorado', 'Chicha morada (jarra)',     'Limón',              0.020),
+    ('GastroMind Demo - Parrillas El Carbón', 'Anticuchos de pollo',       'Pollo',              0.200),
+    ('GastroMind Demo - Parrillas El Carbón', 'Anticuchos de pollo',       'Ají panca',          0.020),
+    ('GastroMind Demo - Parrillas El Carbón', 'Anticuchos de pollo',       'Vinagre',            0.020),
+    ('GastroMind Demo - Parrillas El Carbón', 'Anticuchos de pollo',       'Papa amarilla',      0.150),
+    ('GastroMind Demo - Parrillas El Carbón', 'Anticuchos de pollo',       'Carbón',             0.120),
+    ('GastroMind Demo - Parrillas El Carbón', 'Bife ancho',                'Carne de res',       0.400),
+    ('GastroMind Demo - Parrillas El Carbón', 'Bife ancho',                'Carbón',             0.200),
+    ('GastroMind Demo - Parrillas El Carbón', 'Bife ancho',                'Papa amarilla',      0.250),
+    ('GastroMind Demo - Parrillas El Carbón', 'Bife ancho',                'Lechuga',            0.050),
+    ('GastroMind Demo - Parrillas El Carbón', 'Ensalada fresca',           'Lechuga',            0.120),
+    ('GastroMind Demo - Parrillas El Carbón', 'Ensalada fresca',           'Tomate',             0.080),
+    ('GastroMind Demo - Parrillas El Carbón', 'Ensalada fresca',           'Limón',              0.020),
+    ('GastroMind Demo - Parrillas El Carbón', 'Papas fritas',              'Papa amarilla',      0.350),
+    ('GastroMind Demo - Parrillas El Carbón', 'Papas fritas',              'Aceite vegetal',     0.060),
+    ('GastroMind Demo - Parrillas El Carbón', 'Limonada (jarra)',          'Limón',              0.200),
+    ('GastroMind Demo - Parrillas El Carbón', 'Limonada (jarra)',          'Azúcar',             0.100)
+) AS v(restaurante, producto, insumo, cantidad)
+JOIN restaurante r ON r.nombre = v.restaurante
+JOIN categoria c ON c.restaurante_id = r.id
+JOIN producto p ON p.categoria_id = c.id AND p.nombre = v.producto
+JOIN ingrediente i ON i.restaurante_id = r.id AND i.nombre = v.insumo
+WHERE NOT EXISTS (SELECT 1 FROM receta_detalle d WHERE d.producto_id = p.id AND d.ingrediente_id = i.id);
+
+-- Norte: más personal (misma clave y PIN de demo) y la terraza.
+INSERT INTO empleado (restaurante_id, rol_id, nombre_completo, correo, password_hash, pin_acceso, estado, fecha_registro)
+SELECT r.id, (SELECT id FROM rol WHERE nombre = v.rol), v.nombre, v.correo,
+       '$2a$10$cahPqSeDX3.MH6ROtNPAc.rFurkPmsdPwS1wnxF94RZIrb/F5inba',
+       '$2a$10$JDTxOinYerLvb2WZoyCG.Orj0XS6DCd4/xYwUoih993A8xQpnSR46', 'ACTIVO', NOW() - v.hace
+FROM (VALUES
+    (1, 'MOZO',     'Andrea Flores Ruiz',     'andrea.flores@gastromind.demo',   INTERVAL '84 days'),
+    (2, 'MOZO',     'Renzo Gutiérrez Soto',   'renzo.gutierrez@gastromind.demo', INTERVAL '80 days'),
+    (3, 'MOZO',     'Milagros Ccori Huamán',  'milagros.ccori@gastromind.demo',  INTERVAL '60 days'),
+    (4, 'COCINERO', 'Julio Navarro Peña',     'julio.navarro@gastromind.demo',   INTERVAL '84 days')
+) AS v(orden, rol, nombre, correo, hace)
+JOIN restaurante r ON r.nombre = 'GastroMind Demo - Sede Norte'
+WHERE NOT EXISTS (SELECT 1 FROM empleado e WHERE e.correo = v.correo)
+ORDER BY v.orden;
+
+INSERT INTO mesa (restaurante_id, numero, estado, capacidad, zona)
+SELECT r.id, v.numero, 'LIBRE', v.capacidad, 'Terraza'
+FROM (VALUES (6, 4), (7, 4), (8, 6)) AS v(numero, capacidad)
+JOIN restaurante r ON r.nombre = 'GastroMind Demo - Sede Norte'
+WHERE NOT EXISTS (SELECT 1 FROM mesa m WHERE m.restaurante_id = r.id AND m.numero = v.numero)
+ORDER BY v.numero;
+
+-- Ventas: pedidos cerrados de las últimas 12 semanas, de hoy y del mismo tramo del año pasado, en las
+-- 5 sedes. Cada día tiene una cantidad fija según el día de la semana (más el viernes y el sábado) y el
+-- tamaño de la sede; el primer platillo de cada pedido es un plato con receta y los demás, cualquier
+-- platillo activo de la carta (los primeros de la carta salen más). Solo se cargan una vez por sede:
+-- si la sede ya tiene pedidos de hace más de 300 días, este bloque no la toca.
+DO $$
+DECLARE
+    s RECORD;
+BEGIN
+    CREATE TEMP TABLE seed_pedido_0212 (id BIGINT PRIMARY KEY, restaurante_id BIGINT, orden INT) ON COMMIT DROP;
+    FOR s IN
+        SELECT r.id AS restaurante_id, v.orden, v.factor,
+               (SELECT array_agg(e.id ORDER BY e.id) FROM empleado e JOIN rol ro ON ro.id = e.rol_id
+                WHERE e.restaurante_id = r.id AND ro.nombre = 'MOZO' AND e.estado = 'ACTIVO') AS mozos,
+               (SELECT array_agg(m.id ORDER BY m.numero) FROM mesa m WHERE m.restaurante_id = r.id) AS mesas
+        FROM (VALUES
+            (1, 'GastroMind Demo - Sede Central',        1.0),
+            (2, 'GastroMind Demo - Sede Norte',          0.7),
+            (3, 'GastroMind Demo - Pollería La Brasa',   1.1),
+            (4, 'GastroMind Demo - Chifa Dragón Dorado', 1.0),
+            (5, 'GastroMind Demo - Parrillas El Carbón', 0.9)
+        ) AS v(orden, nombre, factor)
+        JOIN restaurante r ON r.nombre = v.nombre
+        WHERE NOT EXISTS (SELECT 1 FROM pedido p JOIN mesa m ON m.id = p.mesa_id
+                          WHERE m.restaurante_id = r.id AND p.fecha_registro < NOW() - INTERVAL '300 days')
+        ORDER BY v.orden
+    LOOP
+        WITH dias AS (
+            -- 1 a 84: últimas 12 semanas. 352 a 365: diciembre del año pasado (~30 % más). 366 a 428: antes.
+            SELECT d, date_trunc('day', NOW()) - d * INTERVAL '1 day' AS dia,
+                   CASE WHEN d <= 365 THEN 1.0 ELSE 0.75 END AS periodo
+            FROM generate_series(1, 428) AS d
+            WHERE d <= 84 OR d >= 352
+        ), turnos AS (
+            SELECT d, i,
+                   di.dia + make_interval(mins => CASE WHEN i % 5 < 3 THEN 720 + (i * 37 + d * 11) % 210
+                                                       ELSE 1140 + (i * 41 + d * 7) % 210 END) AS fecha
+            FROM dias di
+            CROSS JOIN LATERAL generate_series(1, GREATEST(0, ROUND(
+                (ARRAY[8, 8, 9, 10, 15, 17, 12])[EXTRACT(ISODOW FROM di.dia)::INT] * s.factor * di.periodo
+            )::INT + (d * 7 + s.orden) % 3 - 1)) AS i
+            UNION ALL
+            -- Hoy: algunos pedidos ya cerrados desde las 11:30 (si la base se crea antes, no hay ninguno).
+            SELECT 0, i, NOW() - make_interval(mins => 20 + i * 45)
+            FROM generate_series(1, ROUND(5 * s.factor)::INT) AS i
+            WHERE NOW() - make_interval(mins => 20 + i * 45) >= date_trunc('day', NOW()) + INTERVAL '11 hours 30 minutes'
+        ), nuevos AS (
+            INSERT INTO pedido (mesa_id, empleado_id, estado, fecha_registro)
+            SELECT s.mesas[1 + (t.d * 7 + t.i * 3) % array_length(s.mesas, 1)],
+                   s.mozos[1 + (t.d + t.i) % array_length(s.mozos, 1)], 'CERRADO', t.fecha
+            FROM turnos t
+            ORDER BY t.fecha
+            RETURNING id
+        )
+        INSERT INTO seed_pedido_0212 (id, restaurante_id, orden)
+        SELECT id, s.restaurante_id, s.orden FROM nuevos;
+    END LOOP;
+
+    -- Platillos de cada pedido (servidos): de 1 a 4 líneas.
+    INSERT INTO pedido_detalle (pedido_id, producto_id, cantidad, estado)
+    SELECT x.pedido_id, x.producto_id, SUM(x.cantidad), 'SERVIDO'
+    FROM (
+        SELECT n.id AS pedido_id,
+               CASE WHEN j = 1 THEN c.platos[1 + FLOOR(array_length(c.platos, 1) * POWER(h.u, 1.3))::INT]
+                    ELSE c.todos[1 + FLOOR(array_length(c.todos, 1) * POWER(h.u, 1.4))::INT] END AS producto_id,
+               CASE WHEN j = 1 THEN 1 + (n.id % 3 = 0)::INT ELSE 1 + ((n.id + j * 3) % 7 = 0)::INT END AS cantidad
+        FROM seed_pedido_0212 n
+        JOIN LATERAL (
+            SELECT array_agg(p.id ORDER BY p.id) FILTER (WHERE p.requiere_receta) AS platos,
+                   array_agg(p.id ORDER BY p.id) AS todos
+            FROM producto p JOIN categoria cc ON cc.id = p.categoria_id
+            WHERE cc.restaurante_id = n.restaurante_id AND p.estado = 'ACTIVO'
+        ) c ON TRUE
+        CROSS JOIN LATERAL generate_series(1, 1 + (n.id % 3)::INT + (n.id % 5 = 0)::INT) AS j
+        CROSS JOIN LATERAL (SELECT ((n.id * 7919 + j * 104729 + n.orden * 31) % 1000) / 1000.0 AS u) h
+    ) x
+    GROUP BY x.pedido_id, x.producto_id;
+
+    -- Consumo de esos pedidos por insumo y semana: base de las compras y mermas de abajo.
+    CREATE TEMP TABLE seed_consumo_0212 ON COMMIT DROP AS
+    SELECT n.restaurante_id, n.orden, rd.ingrediente_id, date_trunc('week', p.fecha_registro) AS semana,
+           SUM(pd.cantidad * rd.cantidad_requerida) AS consumo, MIN(p.fecha_registro) AS primera_venta
+    FROM seed_pedido_0212 n
+    JOIN pedido p ON p.id = n.id
+    JOIN pedido_detalle pd ON pd.pedido_id = p.id
+    JOIN producto pr ON pr.id = pd.producto_id AND pr.requiere_receta
+    JOIN receta_detalle rd ON rd.producto_id = pd.producto_id
+    GROUP BY n.restaurante_id, n.orden, rd.ingrediente_id, date_trunc('week', p.fecha_registro);
+
+    -- HU-14: una compra por insumo y semana (~95 % del consumo), del proveedor más barato, recibida por
+    -- un almacenero de la sede antes de la primera venta de la semana. Ya consumidas: sin vencimiento.
+    INSERT INTO registro_ingreso_proveedor
+        (empleado_id, proveedor_id, ingrediente_id, lote, fecha_vencimiento, cantidad_recibida, costo_total, fecha_registro)
+    SELECT a.almaceneros[1 + EXTRACT(WEEK FROM c.semana)::INT % array_length(a.almaceneros, 1)],
+           COALESCE(pv.proveedor_id, (SELECT MIN(id) FROM proveedor WHERE restaurante_id = c.restaurante_id)),
+           c.ingrediente_id, 'S' || to_char(c.semana, 'IYYY-IW'), NULL, q.cantidad,
+           ROUND(q.cantidad * COALESCE(pv.precio_unitario, i.costo_unitario), 2),
+           c.primera_venta - INTERVAL '2 hours'
+    FROM seed_consumo_0212 c
+    JOIN ingrediente i ON i.id = c.ingrediente_id
+    CROSS JOIN LATERAL (SELECT CASE WHEN i.unidad_medida = 'unidades' THEN ROUND(c.consumo * 0.95)
+                                    ELSE ROUND(c.consumo * 0.95, 3) END AS cantidad) q
+    JOIN LATERAL (
+        SELECT array_agg(e.id ORDER BY e.id) AS almaceneros
+        FROM empleado e JOIN rol ro ON ro.id = e.rol_id
+        WHERE e.restaurante_id = c.restaurante_id AND ro.nombre = 'ALMACENERO' AND e.estado = 'ACTIVO'
+    ) a ON TRUE
+    LEFT JOIN LATERAL (
+        SELECT pi.proveedor_id, pi.precio_unitario FROM proveedor_insumo pi
+        WHERE pi.ingrediente_id = c.ingrediente_id ORDER BY pi.precio_unitario, pi.proveedor_id LIMIT 1
+    ) pv ON TRUE
+    WHERE q.cantidad > 0;
+
+    -- HU-17 / HU-19: dos mermas por semana en cada sede (últimas 12 semanas), sobre insumos que se usaron
+    -- esa semana, con motivos que van rotando, registradas por un cocinero de la sede.
+    INSERT INTO registro_merma (empleado_id, ingrediente_id, cantidad, motivo_id, fecha_registro)
+    SELECT k.cocineros[1 + (x.rk + x.nsem) % array_length(k.cocineros, 1)], x.ingrediente_id,
+           CASE WHEN i.unidad_medida = 'unidades' THEN GREATEST(ROUND(x.consumo * 0.04), 1)
+                ELSE GREATEST(ROUND(x.consumo * 0.04, 3), 0.050) END,
+           mm.id, LEAST(x.semana + INTERVAL '3 days 22 hours', NOW() - INTERVAL '1 hour')
+    FROM (
+        SELECT c.*, EXTRACT(WEEK FROM c.semana)::INT AS nsem,
+               ROW_NUMBER() OVER (PARTITION BY c.restaurante_id, c.semana ORDER BY c.consumo DESC, c.ingrediente_id) AS rk
+        FROM seed_consumo_0212 c
+        WHERE c.semana >= date_trunc('week', NOW()) - INTERVAL '12 weeks'
+    ) x
+    JOIN ingrediente i ON i.id = x.ingrediente_id
+    JOIN LATERAL (
+        SELECT array_agg(e.id ORDER BY e.id) AS cocineros
+        FROM empleado e JOIN rol ro ON ro.id = e.rol_id
+        WHERE e.restaurante_id = x.restaurante_id AND ro.nombre = 'COCINERO' AND e.estado = 'ACTIVO'
+    ) k ON TRUE
+    JOIN motivo_merma mm ON mm.es_global AND mm.nombre =
+         (ARRAY['VENCIDO', 'QUEMADO', 'DERRAMADO', 'MAL_MANEJO', 'SOBRANTE', 'PLATO_ANULADO'])[1 + (x.nsem + x.rk + x.orden) % 6]
+    WHERE x.rk IN (1 + x.nsem % 3, 4 + x.nsem % 4);
+END $$;
 
 -- HU-15: kardex de la demo. Movimientos de cada compra, de cada platillo servido (receta x cantidad,
 -- lo registra el cocinero de la sede) y de cada merma, más un saldo inicial (AJUSTE) que hace que la
